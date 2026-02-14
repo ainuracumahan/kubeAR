@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AR Куб</title>
+
+<style>
+body{
+margin:0;
+overflow:hidden;
+}
+</style>
+</head>
+
+<body>
+
+<script type="module">
+
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160/build/three.module.js";
+import { ARButton } from "https://cdn.jsdelivr.net/npm/three@0.160/examples/jsm/webxr/ARButton.js";
+
+let camera, scene, renderer;
+let controller;
+let reticle;
+let cube;
+
+init();
+
+function init(){
+
+scene = new THREE.Scene();
+camera = new THREE.PerspectiveCamera();
+
+renderer = new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setSize(window.innerWidth,window.innerHeight);
+renderer.xr.enabled = true;
+
+document.body.appendChild(renderer.domElement);
+document.body.appendChild(ARButton.createButton(renderer,{requiredFeatures:["hit-test"]}));
+
+// Жарық
+const light = new THREE.HemisphereLight(0xffffff,0xbbbbff,1);
+scene.add(light);
+
+// Еден анықтайтын маркер
+reticle = new THREE.Mesh(
+new THREE.RingGeometry(0.15,0.2,32).rotateX(-Math.PI/2),
+new THREE.MeshBasicMaterial()
+);
+reticle.matrixAutoUpdate=false;
+reticle.visible=false;
+scene.add(reticle);
+
+// Контроллер
+controller = renderer.xr.getController(0);
+controller.addEventListener("select", placeCube);
+scene.add(controller);
+
+renderer.setAnimationLoop(render);
+}
+
+// Куб орналастыру
+function placeCube(){
+
+if(reticle.visible){
+
+const geometry = new THREE.BoxGeometry(0.2,0.2,0.2);
+const material = new THREE.MeshStandardMaterial({color:0x00ffcc});
+cube = new THREE.Mesh(geometry,material);
+
+cube.position.setFromMatrixPosition(reticle.matrix);
+scene.add(cube);
+
+}
+}
+
+// Render
+function render(timestamp,frame){
+
+if(frame){
+
+const referenceSpace = renderer.xr.getReferenceSpace();
+const session = renderer.xr.getSession();
+
+if(!renderer.xr.hitTestSource){
+
+session.requestReferenceSpace("viewer").then((refSpace)=>{
+session.requestHitTestSource({space:refSpace}).then((source)=>{
+renderer.xr.hitTestSource = source;
+});
+});
+}
+
+if(renderer.xr.hitTestSource){
+
+const hitTestResults = frame.getHitTestResults(renderer.xr.hitTestSource);
+
+if(hitTestResults.length){
+
+const hit = hitTestResults[0];
+const pose = hit.getPose(referenceSpace);
+
+reticle.visible=true;
+reticle.matrix.fromArray(pose.transform.matrix);
+
+}else{
+
+reticle.visible=false;
+
+}
+}
+}
+
+renderer.render(scene,camera);
+}
+
+</script>
+
+</body>
+</html>
